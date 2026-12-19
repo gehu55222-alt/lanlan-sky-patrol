@@ -1,0 +1,1020 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Lanlan Sky Patrol — Jiangxi Flight</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{width:100%;height:100%;overflow:hidden;background:#0b1626;font-family:Verdana,Geneva,Tahoma,sans-serif;color:#fff}
+  #wrap{position:relative;width:100%;height:100%}
+  canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+  canvas:active{cursor:grabbing}
+  .overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(5,15,32,.55);z-index:5;padding:16px}
+  .hidden{display:none!important}
+  .card{max-width:680px;width:100%;max-height:94vh;overflow:auto;background:linear-gradient(160deg,rgba(16,42,78,.96),rgba(8,24,48,.97));border:2px solid #ffc857;border-radius:18px;padding:26px 30px;text-align:center;box-shadow:0 18px 60px rgba(0,0,0,.6)}
+  .card h1{font-size:clamp(28px,5vw,46px);letter-spacing:1px;color:#ffd166;text-shadow:0 3px 0 #8a4b00;margin-bottom:4px}
+  .card h2{font-size:clamp(24px,4vw,36px);color:#ffd166;margin-bottom:10px}
+  .sub{color:#bfe3ff;font-size:15px;margin-bottom:16px;line-height:1.5}
+  .cols{display:grid;grid-template-columns:1fr 1fr;gap:8px 22px;text-align:left;font-size:14px;line-height:1.55;margin:14px auto;max-width:560px}
+  .cols b{color:#ffd166}
+  kbd{background:#1d3a5f;border:1px solid #5b84b8;border-bottom-width:3px;border-radius:5px;padding:1px 7px;font-family:inherit;font-size:12px;color:#eaf6ff;white-space:nowrap}
+  .btn{display:inline-block;margin:8px 6px 2px;background:linear-gradient(180deg,#ffb703,#fb8500);color:#231300;font-weight:bold;font-size:18px;border:none;border-radius:12px;padding:13px 34px;cursor:pointer;box-shadow:0 5px 0 #9a5200}
+  .btn:hover{filter:brightness(1.08)} .btn:active{transform:translateY(3px);box-shadow:0 2px 0 #9a5200}
+  .btn.alt{background:linear-gradient(180deg,#4cc9f0,#4361ee);color:#fff;box-shadow:0 5px 0 #243b8f}
+  .stats{font-size:16px;line-height:1.9;color:#eaf6ff}
+  .stats b{color:#ffd166}
+  .medal{font-size:54px;line-height:1.2}
+  #topbtns{position:absolute;top:10px;right:10px;z-index:6;display:flex;gap:8px}
+  #topbtns button{background:rgba(10,30,58,.85);color:#ffe9b0;border:1px solid #ffc857;border-radius:9px;padding:7px 13px;font-size:14px;cursor:pointer;font-family:inherit}
+  #topbtns button:hover{background:rgba(30,60,105,.95)}
+  #toast{position:absolute;left:50%;top:16%;transform:translateX(-50%);z-index:4;font-size:clamp(18px,3.4vw,30px);font-weight:bold;color:#fff;text-shadow:0 2px 8px #000,0 0 22px rgba(255,183,3,.8);pointer-events:none;opacity:0;transition:opacity .25s;text-align:center;white-space:nowrap}
+  @media(max-width:560px){.cols{grid-template-columns:1fr}.card{padding:20px 16px}}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="game"></canvas>
+  <div id="toast"></div>
+  <div id="topbtns">
+    <button id="btnPause" title="Pause (P)">⏸ Pause</button>
+    <button id="btnSound" title="Sound (M)">🔊 Sound</button>
+  </div>
+
+  <div class="overlay" id="ovTitle">
+    <div class="card">
+      <h1>🐱 LANLAN SKY PATROL</h1>
+      <div class="sub">Lanlan the golden-brown tabby is pilot, Nao Nao the orange-white cat is co-pilot.<br>
+      Fly <b>3 sorties</b> over a Jiangxi-inspired river valley — past the pavilion, fields and misty peaks — then land safely on the runway.</div>
+      <div class="cols">
+        <div><b>Steer</b><br><kbd>W</kbd>/<kbd>↑</kbd> climb &nbsp;<kbd>S</kbd>/<kbd>↓</kbd> descend<br><kbd>A</kbd>/<kbd>D</kbd> or <kbd>←</kbd>/<kbd>→</kbd> bank left / right<br>🖱️ <b>Drag mouse</b> (or finger) to steer</div>
+        <div><b>Throttle</b><br><kbd>Shift</kbd> / <kbd>+</kbd> more power<br><kbd>Ctrl</kbd> / <kbd>−</kbd> less power<br><kbd>P</kbd> pause &nbsp;<kbd>M</kbd> mute &nbsp;<kbd>R</kbd> restart</div>
+        <div><b>Goals</b><br>⭕ Fly through golden rings<br>🐟 Collect fish = fuel + points<br>Finish all 3 sorties, then land!</div>
+        <div><b>Dangers</b><br>🐦 Birds and ⛈️ storm clouds damage the plane<br>💨 Wind grows stronger each sortie<br>⛽ Watch your fuel gauge!</div>
+      </div>
+      <div class="sub" style="margin-bottom:4px">Landing tip: line up with the runway, slow to <b>110–170 km/h</b>, and touch down gently.</div>
+      <button class="btn" id="btnStart">✈️ Take Off!</button>
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="ovPause">
+    <div class="card">
+      <h2>⏸ Paused</h2>
+      <div class="sub">Lanlan is holding the plane steady. Nao Nao is napping.</div>
+      <button class="btn" id="btnResume">▶ Resume</button>
+      <button class="btn alt" id="btnRestart1">↻ Restart</button>
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="ovBrief">
+    <div class="card">
+      <h2 id="briefTitle">Sortie 2</h2>
+      <div class="sub" id="briefText"></div>
+      <div class="stats" id="briefStats"></div>
+      <button class="btn" id="btnBrief">✈️ Fly!</button>
+    </div>
+  </div>
+
+  <div class="overlay hidden" id="ovEnd">
+    <div class="card">
+      <div class="medal" id="endMedal">🏆</div>
+      <h2 id="endTitle">Mission Complete!</h2>
+      <div class="sub" id="endText"></div>
+      <div class="stats" id="endStats"></div>
+      <button class="btn" id="btnRestart2">↻ Fly Again</button>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ================= Lanlan Sky Patrol =================
+   Single-file pseudo-3D flight game. No assets, no network.
+   All art drawn with canvas paths; sound via WebAudio.   */
+
+var canvas = document.getElementById('game');
+var ctx = canvas.getContext('2d');
+var W = 960, H = 600, DPR = 1;
+
+function resize(){
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth; H = window.innerHeight;
+  canvas.width = Math.floor(W * DPR); canvas.height = Math.floor(H * DPR);
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+}
+window.addEventListener('resize', resize); resize();
+
+/* ---------- helpers ---------- */
+function clamp(v,a,b){ return v<a?a:(v>b?b:v); }
+function lerp(a,b,t){ return a+(b-a)*t; }
+function fmt(n){ return Math.round(n).toLocaleString('en-US'); }
+/* deterministic RNG so every sortie layout is fair & testable */
+function mulberry(seed){ return function(){ seed|=0; seed=seed+0x6D2B79F5|0;
+  var t=Math.imul(seed^seed>>>15,1|seed); t=t+Math.imul(t^t>>>7,61|t)^t;
+  return ((t^t>>>14)>>>0)/4294967296; }; }
+
+/* ---------- audio (WebAudio oscillators) ---------- */
+var AudioSys = {
+  ctx:null, muted:false, engineOsc:null, engineGain:null, engineOsc2:null,
+  init:function(){
+    if(this.ctx) { if(this.ctx.resume) this.ctx.resume(); return; }
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if(!AC) return;
+    try{
+      this.ctx = new AC();
+      this.engineOsc = this.ctx.createOscillator(); this.engineOsc.type='sawtooth';
+      this.engineOsc2 = this.ctx.createOscillator(); this.engineOsc2.type='square';
+      var filt = this.ctx.createBiquadFilter(); filt.type='lowpass'; filt.frequency.value=420;
+      this.engineGain = this.ctx.createGain(); this.engineGain.gain.value=0;
+      this.engineOsc.connect(filt); this.engineOsc2.connect(filt);
+      filt.connect(this.engineGain); this.engineGain.connect(this.ctx.destination);
+      this.engineOsc.start(); this.engineOsc2.start();
+    }catch(e){ this.ctx=null; }
+  },
+  engine:function(throttle, flying){
+    if(!this.ctx) return;
+    var t=this.ctx.currentTime;
+    var f = 55 + throttle*95;
+    this.engineOsc.frequency.setTargetAtTime(f,t,0.1);
+    this.engineOsc2.frequency.setTargetAtTime(f*0.5+2,t,0.1);
+    this.engineGain.gain.setTargetAtTime((flying && !this.muted)?0.028+throttle*0.03:0,t,0.15);
+  },
+  beep:function(freq,dur,type,vol,slideTo){
+    if(!this.ctx || this.muted) return;
+    try{
+      var o=this.ctx.createOscillator(), g=this.ctx.createGain(), t=this.ctx.currentTime;
+      o.type=type||'sine'; o.frequency.setValueAtTime(freq,t);
+      if(slideTo) o.frequency.exponentialRampToValueAtTime(slideTo,t+dur);
+      g.gain.setValueAtTime(vol||0.12,t);
+      g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+      o.connect(g); g.connect(this.ctx.destination); o.start(t); o.stop(t+dur+0.02);
+    }catch(e){}
+  },
+  ring:function(){ this.beep(880,0.18,'sine',0.14,1320); var s=this; setTimeout(function(){s.beep(1760,0.22,'sine',0.10);},90); },
+  fish:function(){ this.beep(660,0.12,'triangle',0.14,990); },
+  hit:function(){ this.beep(160,0.3,'sawtooth',0.18,60); },
+  thunder:function(){ this.beep(90,0.5,'sawtooth',0.16,40); },
+  fanfare:function(){ var s=this; [523,659,784,1047].forEach(function(f,i){ setTimeout(function(){s.beep(f,0.32,'triangle',0.14);},i*150); }); },
+  crash:function(){ this.beep(220,0.8,'sawtooth',0.2,35); }
+};
+
+/* ---------- game state ---------- */
+var MISSIONS = [
+  {name:"Sortie 1 — River Dawn",   len:7000,  wind:2.5,  birds:5,  clouds:3,
+   brief:"A gentle dawn patrol along the river. Thread the golden rings, snack on fish for fuel, and mind the odd bird."},
+  {name:"Sortie 2 — Pavilion Crosswind", len:8500, wind:6, birds:8, clouds:5,
+   brief:"Crosswinds pick up around the old pavilion. The wind will push you sideways — bank into it to hold your line!"},
+  {name:"Sortie 3 — Storm over the Peaks", len:10000, wind:10, birds:11, clouds:8,
+   brief:"Storm clouds over the peaks and gusty wind. Dodge the dark clouds, then line up for the final landing."}
+];
+var LANDING_LEN = 3600;
+
+var G = null;
+function newGame(){
+  return {
+    mode:'title',            // title | brief | flying | landing | paused | over | win
+    prevMode:null,
+    mission:0, score:0, ringsHit:0, ringsTotal:0, fishGot:0,
+    hull:100, time:0, totalTime:0,
+    x:0, alt:80, speed:170, throttle:0.62, fuel:100,
+    pitch:0, roll:0, heading:0, vspeed:0,
+    dist:0, objects:[], decor:[], particles:[],
+    shake:0, flash:0, msg:'', msgT:0, windNow:0,
+    landingGrade:'', goArounds:0, startedAt:0
+  };
+}
+G = newGame();
+
+function buildSortie(idx){
+  var m = MISSIONS[idx], rnd = mulberry(1234 + idx*777);
+  G.objects = []; G.decor = [];
+  var z = 700, ringCount = 0;
+  while(z < m.len - 500){
+    var roll = rnd();
+    var type = roll < 0.52 ? 'ring' : (roll < 0.74 ? 'fish' : (roll < 0.88 ? 'bird' : 'cloud'));
+    /* guarantee a healthy mix regardless of luck */
+    if(ringCount < 3 && z > 1800) type = 'ring';
+    G.objects.push({
+      type:type, z:z,
+      x:(rnd()*2-1)*52,
+      alt:38 + rnd()*95,
+      phase:rnd()*Math.PI*2, done:false, hit:false
+    });
+    if(type==='ring') ringCount++;
+    z += 380 + rnd()*260;
+  }
+  /* ensure enough fish to finish: sprinkle guaranteed fish */
+  for(var fz=1400; fz<m.len-600; fz+=1700){
+    G.objects.push({type:'fish', z:fz, x:(rnd()*2-1)*40, alt:45+rnd()*80, phase:rnd()*6.28, done:false, hit:false});
+  }
+  G.objects.sort(function(a,b){return a.z-b.z;});
+  G.ringsTotal += G.objects.filter(function(o){return o.type==='ring';}).length;
+  /* scenery: pavilions, trees, houses, pagoda silhouettes */
+  for(var dz=300; dz<m.len+3000; dz+=260+rnd()*420){
+    var side = rnd()<0.5?-1:1;
+    G.decor.push({z:dz, x:side*(85+rnd()*160),
+      kind:['tree','house','tree','pavilion','pagoda'][Math.floor(rnd()*5)],
+      s:0.8+rnd()*0.9});
+  }
+}
+
+function startSortie(idx){
+  G.mission = idx; G.dist = 0; G.x = 0; G.alt = 80;
+  G.speed = 175; G.throttle = 0.62; G.fuel = 100;
+  if(idx>0) G.hull = Math.min(100, G.hull + 25); /* ground crew patches her up */
+  G.pitch = 0; G.roll = 0; G.heading = 0; G.shake = 0;
+  buildSortie(idx);
+  G.mode = 'flying';
+  toast(MISSIONS[idx].name);
+}
+
+function startGame(){
+  var keepMuted = AudioSys.muted;
+  G = newGame(); AudioSys.muted = keepMuted;
+  G.mode = 'flying'; G.startedAt = G.totalTime;
+  startSortie(0);
+}
+
+function startLanding(){
+  G.mode = 'landing'; G.dist = 0; G.goArounds = 0;
+  G.fuel = Math.max(G.fuel, 55); /* reserve tank for the approach */
+  G.objects = []; G.decor = [];
+  var rnd = mulberry(999);
+  for(var dz=200; dz<LANDING_LEN+2500; dz+=300+rnd()*400){
+    var side = rnd()<0.5?-1:1;
+    G.decor.push({z:dz, x:side*(95+rnd()*150), kind:rnd()<0.6?'tree':'house', s:0.8+rnd()*0.8});
+  }
+  toast('🛬 Final approach — land on the runway!');
+}
+
+/* ---------- input ---------- */
+var keys = {};
+var mouse = {down:false, sx:0, sy:0, dx:0, dy:0};
+window.addEventListener('keydown', function(e){
+  var k = e.key;
+  if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].indexOf(k)>=0) e.preventDefault();
+  keys[k.toLowerCase()] = true; keys[k] = true;
+  if(k==='p' || k==='P' || k==='Escape') togglePause();
+  if(k==='m' || k==='M') toggleSound();
+  if(k==='r' || k==='R'){ if(G.mode!=='title'){ AudioSys.init(); startGame(); showOverlay(null);} }
+  if(k==='Enter' || k===' '){
+    if(G.mode==='title'){ AudioSys.init(); startGame(); showOverlay(null); }
+    else if(G.mode==='brief'){ nextSortie(); }
+    else if(G.mode==='over' || G.mode==='win'){ AudioSys.init(); startGame(); showOverlay(null); }
+  }
+});
+window.addEventListener('keyup', function(e){ keys[e.key.toLowerCase()] = false; keys[e.key] = false; });
+
+function pointerPos(e){ return e.touches ? {x:e.touches[0].clientX,y:e.touches[0].clientY} : {x:e.clientX,y:e.clientY}; }
+canvas.addEventListener('mousedown', function(e){ mouse.down=true; mouse.sx=e.clientX; mouse.sy=e.clientY; mouse.dx=0; mouse.dy=0; });
+window.addEventListener('mousemove', function(e){ if(mouse.down){ mouse.dx=e.clientX-mouse.sx; mouse.dy=e.clientY-mouse.sy; } });
+window.addEventListener('mouseup', function(){ mouse.down=false; mouse.dx=0; mouse.dy=0; });
+canvas.addEventListener('touchstart', function(e){ var p=pointerPos(e); mouse.down=true; mouse.sx=p.x; mouse.sy=p.y; mouse.dx=0; mouse.dy=0; e.preventDefault(); },{passive:false});
+canvas.addEventListener('touchmove', function(e){ var p=pointerPos(e); if(mouse.down){ mouse.dx=p.x-mouse.sx; mouse.dy=p.y-mouse.sy; } e.preventDefault(); },{passive:false});
+canvas.addEventListener('touchend', function(){ mouse.down=false; mouse.dx=0; mouse.dy=0; });
+
+function readInput(){
+  var pitchIn = 0, rollIn = 0, thrIn = 0;
+  if(keys['w']||keys['ArrowUp']) pitchIn += 1;
+  if(keys['s']||keys['ArrowDown']) pitchIn -= 1;
+  if(keys['a']||keys['ArrowLeft']) rollIn -= 1;
+  if(keys['d']||keys['ArrowRight']) rollIn += 1;
+  if(keys['Shift']||keys['+']||keys['=']) thrIn += 1;
+  if(keys['Control']||keys['-']||keys['_']) thrIn -= 1;
+  if(mouse.down){
+    rollIn += clamp(mouse.dx/110,-1,1);
+    pitchIn += clamp(-mouse.dy/110,-1,1);
+  }
+  return {pitch:clamp(pitchIn,-1,1), roll:clamp(rollIn,-1,1), thr:thrIn};
+}
+
+/* ---------- UI ---------- */
+var toastEl = document.getElementById('toast'), toastTimer = null;
+function toast(txt){
+  toastEl.textContent = txt; toastEl.style.opacity = 1;
+  if(toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ toastEl.style.opacity = 0; }, 2400);
+}
+var overlays = {title:'ovTitle', pause:'ovPause', brief:'ovBrief', end:'ovEnd'};
+function showOverlay(name){
+  for(var k in overlays) document.getElementById(overlays[k]).classList.toggle('hidden', k!==name);
+}
+function togglePause(){
+  if(G.mode==='flying' || G.mode==='landing'){
+    G.prevMode = G.mode; G.mode='paused'; showOverlay('pause');
+  } else if(G.mode==='paused'){
+    G.mode = G.prevMode || 'flying'; showOverlay(null);
+  }
+}
+function toggleSound(){
+  AudioSys.muted = !AudioSys.muted;
+  document.getElementById('btnSound').textContent = AudioSys.muted ? '🔇 Muted' : '🔊 Sound';
+}
+document.getElementById('btnStart').onclick = function(){ AudioSys.init(); startGame(); showOverlay(null); };
+document.getElementById('btnResume').onclick = togglePause;
+document.getElementById('btnRestart1').onclick = function(){ AudioSys.init(); startGame(); showOverlay(null); };
+document.getElementById('btnRestart2').onclick = function(){ AudioSys.init(); startGame(); showOverlay(null); };
+document.getElementById('btnPause').onclick = togglePause;
+document.getElementById('btnSound').onclick = function(){ AudioSys.init(); toggleSound(); };
+document.getElementById('btnBrief').onclick = function(){ nextSortie(); };
+
+function nextSortie(){
+  AudioSys.init();
+  if(G.mission >= 2){ startLanding(); }
+  else startSortie(G.mission+1);
+  showOverlay(null);
+}
+
+function missionComplete(){
+  var bonus = 500 + Math.round(G.fuel)*4;
+  G.score += bonus;
+  AudioSys.fanfare();
+  if(G.mission >= 2){
+    document.getElementById('briefTitle').textContent = '🛬 Final Approach';
+    document.getElementById('briefText').textContent =
+      'All three sorties complete! Now bring her home: line up with the runway lights, ' +
+      'slow to 110–170 km/h (ease off the throttle), and descend gently to touch down. ' +
+      'Too high at the runway? You will go around for another try.';
+  } else {
+    document.getElementById('briefTitle').textContent = '✅ ' + MISSIONS[G.mission].name + ' complete!';
+    document.getElementById('briefText').textContent = MISSIONS[G.mission+1].brief;
+  }
+  document.getElementById('briefStats').innerHTML =
+    'Score <b>' + fmt(G.score) + '</b> &nbsp;·&nbsp; Rings <b>' + G.ringsHit + '/' + G.ringsTotal +
+    '</b> &nbsp;·&nbsp; Fish <b>' + G.fishGot + '</b> &nbsp;·&nbsp; Hull <b>' + Math.round(G.hull) + '%</b>';
+  G.mode = 'brief';
+  showOverlay('brief');
+}
+
+function endGame(win, title, text, medal){
+  G.mode = win ? 'win' : 'over';
+  if(win) AudioSys.fanfare(); else AudioSys.crash();
+  document.getElementById('endMedal').textContent = medal;
+  document.getElementById('endTitle').textContent = title;
+  document.getElementById('endText').textContent = text;
+  var mins = Math.floor(G.totalTime/60), secs = Math.floor(G.totalTime%60);
+  document.getElementById('endStats').innerHTML =
+    'Final score <b>' + fmt(G.score) + '</b><br>' +
+    'Rings <b>' + G.ringsHit + '/' + G.ringsTotal + '</b> · Fish <b>' + G.fishGot +
+    '</b> · Hull <b>' + Math.round(Math.max(0,G.hull)) + '%</b><br>' +
+    'Flight time <b>' + mins + 'm ' + (secs<10?'0':'') + secs + 's</b>' +
+    (G.landingGrade ? '<br>Landing grade <b>' + G.landingGrade + '</b>' : '');
+  showOverlay('end');
+}
+
+function medalFor(){
+  if(G.score >= 9500 && G.hull >= 70) return '🏆';
+  if(G.score >= 7000) return '🥇';
+  if(G.score >= 4500) return '🥈';
+  return '🥉';
+}
+
+/* ---------- simulation ---------- */
+function damage(amount, why){
+  G.hull -= amount; G.shake = Math.min(14, G.shake + 8); G.flash = 0.35;
+  toast(why + '  Hull ' + Math.max(0,Math.round(G.hull)) + '%');
+  if(G.hull <= 0){
+    endGame(false,'💥 Plane Down!','The little plane could take no more. Lanlan and Nao Nao parachute safely into a rice field — try again, pilot!','🪂');
+  }
+}
+
+function step(dt, input){
+  if(G.mode!=='flying' && G.mode!=='landing') return;
+  input = input || readInput();
+  G.time += dt; G.totalTime += dt;
+  var m = MISSIONS[Math.min(G.mission,2)];
+  var windBase = (G.mode==='landing') ? 4 : m.wind;
+
+  /* throttle & speed */
+  G.throttle = clamp(G.throttle + input.thr*dt*0.55, 0, 1);
+  var targetSpeed = 95 + G.throttle*175;              /* 95..270 km/h */
+  if(G.fuel <= 0){ targetSpeed = 80; }
+  G.speed = lerp(G.speed, targetSpeed, Math.min(1, dt*0.7));
+
+  /* fuel burn: faster throttle = thirstier; fish refuel */
+  G.fuel = Math.max(0, G.fuel - dt*(0.38 + G.throttle*0.95));
+  if(G.fuel<=0 && !G._fuelWarned){ G._fuelWarned=true; toast('⛽ Out of fuel! Glide and grab a fish!'); }
+  if(G.fuel>5) G._fuelWarned=false;
+
+  /* attitude: input drives pitch/roll, gentle auto-level */
+  G.pitch = lerp(G.pitch, input.pitch, Math.min(1, dt*4.5));
+  G.roll  = lerp(G.roll,  input.roll,  Math.min(1, dt*4.5));
+  if(Math.abs(input.pitch)<0.05) G.pitch = lerp(G.pitch, 0, dt*1.6);
+  if(Math.abs(input.roll)<0.05)  G.roll  = lerp(G.roll, 0, dt*1.6);
+
+  /* wind: base + gusts, pushes sideways */
+  G.windNow = windBase * (0.7 + 0.6*Math.sin(G.time*0.45 + G.mission*2)) ;
+  var windPush = G.windNow * 1.15;
+
+  /* movement */
+  var fwd = G.speed * 0.55;                            /* world metres / s */
+  G.dist += fwd * dt;
+  G.x += (G.roll * 46 + windPush) * dt;
+  G.x = clamp(G.x, -120, 120);
+  G.heading = ((G.heading + G.roll*26*dt) % 360 + 360) % 360;
+
+  var climb = G.pitch * (14 + G.speed*0.11);
+  if(G.speed < 115) climb -= (115-G.speed)*0.28;       /* stall sink at low speed */
+  if(G.fuel<=0) climb -= 7;                            /* gliding descent */
+  G.vspeed = climb;
+  G.alt += climb * dt;
+  if(G.alt > 190){ G.alt = 190; }
+  G.shake = Math.max(0, G.shake - dt*26);
+  G.flash = Math.max(0, G.flash - dt);
+
+  /* ground contact */
+  if(G.mode==='flying' && G.alt <= 4){
+    G.alt = 4;
+    if(G.speed > 150){ endGame(false,'💥 Crashed!','Too low, too fast — the plane cartwheeled through the fields. The cats are fine, the plane is not.','🪂'); return; }
+    damage(dt*22, '⚠️ Scraping the ground — climb!');
+    if(G.mode!=='flying') return;
+  }
+
+  if(G.mode==='flying'){
+    updateObjects(dt);
+    if(G.mode!=='flying') return;                     /* may have ended in damage() */
+    if(G.dist >= m.len){ missionComplete(); }
+  } else {
+    updateLanding(dt);
+  }
+  AudioSys.engine(G.throttle, true);
+}
+
+function updateObjects(dt){
+  for(var i=0;i<G.objects.length;i++){
+    var o = G.objects[i];
+    if(o.done) continue;
+    if(o.type==='bird') o.x += Math.sin(G.time*1.7 + o.phase) * 14 * dt;
+    var dz = o.z - G.dist;
+    if(dz < -30){ o.done = true; continue; }
+    if(dz <= 0 && !o.checked){
+      o.checked = true; o.done = true;
+      var dx = o.x - G.x, da = o.alt - G.alt;
+      var d = Math.sqrt(dx*dx + da*da);
+      if(o.type==='ring'){
+        if(d < 19){ o.hit=true; G.ringsHit++; G.score += 300; toast('⭕ Ring! +300'); AudioSys.ring(); burst(o); }
+        else toast('⭕ Ring missed');
+      } else if(o.type==='fish'){
+        if(d < 15){ o.hit=true; G.fishGot++; G.score += 120; G.fuel = Math.min(100, G.fuel+20);
+          toast('🐟 Fish! +120 · fuel +20'); AudioSys.fish(); burst(o); }
+      } else if(o.type==='bird'){
+        if(d < 12){ o.hit=true; G.score = Math.max(0,G.score-100); AudioSys.hit();
+          damage(16,'🐦 Bird strike!'); if(G.mode!=='flying') return; }
+      } else if(o.type==='cloud'){
+        if(d < 26){ o.hit=true; AudioSys.thunder(); G.shake = 12;
+          G.x += (Math.random()<0.5?-1:1)*10; G.alt = clamp(G.alt + (Math.random()*16-8), 6, 190);
+          damage(10,'⛈️ Storm turbulence!'); if(G.mode!=='flying') return; }
+      }
+    }
+  }
+  updateParticles(dt);
+}
+
+function updateLanding(dt){
+  updateParticles(dt);
+  var remain = LANDING_LEN - G.dist;
+  /* touchdown zone: last 700 m */
+  if(G.alt <= 4){
+    if(remain > 750){
+      endGame(false,'💥 Crashed short!','You touched down in the fields before the runway. Keep some altitude until the runway lights are close.','🪂');
+      return;
+    }
+    /* grade the landing */
+    var align = Math.abs(G.x), sink = -G.vspeed, spd = G.speed;
+    var grade, pts, title, text;
+    if(align<=14 && sink<=9 && spd<=180){ grade='🌟 Smooth as silk'; pts=1500;
+      title='🎉 Perfect Landing!'; text='Lanlan greases it onto the runway. Nao Nao applauds with both paws. The valley is safe!'; }
+    else if(align<=30 && sink<=16 && spd<=215){ grade='👍 Firm but fine'; pts=900;
+      title='🎉 You Landed!'; text='A solid arrival — a little bounce, a lot of style. Both cats walk away grinning.'; }
+    else if(align<=48 && sink<=26){ grade='😬 Rough arrival'; pts=400;
+      title='😬 Rough Landing'; text='You are down, the plane is mostly in one piece, and Nao Nao has used up one of nine lives.'; }
+    else { G.landingGrade='💥 Crash'; G.score += 0;
+      endGame(false,'💥 Runway Crash!','Too fast, too steep, or too far off centre. The cats parachute out — line up, slow down, descend gently, and try again.','🪂');
+      return; }
+    G.landingGrade = grade; G.score += pts + Math.round(G.hull)*5;
+    endGame(true, title, text, medalFor());
+    return;
+  }
+  if(remain < -500){
+    /* flew past the runway: go around (fuel permitting) */
+    G.goArounds++;
+    if(G.fuel < 12){
+      endGame(false,'⛽ Out of fuel','You overshot the runway with empty tanks and glided into a haystack. So close!','🪂');
+      return;
+    }
+    G.dist = LANDING_LEN - 2600; G.alt = Math.max(G.alt, 70); G.x *= 0.4;
+    toast('↩️ Too high — going around! Try again.');
+    AudioSys.beep(440,0.25,'triangle',0.12,330);
+  }
+}
+
+function burst(o){
+  for(var i=0;i<16;i++){
+    G.particles.push({x:o.x, alt:o.alt, z:o.z,
+      vx:(Math.random()*2-1)*22, va:(Math.random()*2-1)*22,
+      life:0.7+Math.random()*0.4, c:o.type==='ring'?'#ffd166':'#7bf1a8'});
+  }
+}
+function updateParticles(dt){
+  for(var i=G.particles.length-1;i>=0;i--){
+    var p=G.particles[i]; p.life-=dt; p.x+=p.vx*dt; p.alt+=p.va*dt;
+    if(p.life<=0) G.particles.splice(i,1);
+  }
+}
+
+/* ---------- rendering ---------- */
+function horizonY(){ return H*0.44 + G.pitch*46; }
+function project(x, alt, z){
+  var dz = z - G.dist;
+  if(dz < -60) return null;
+  var s = 950 / (Math.max(dz,0) + 190);
+  return { x: W/2 + (x - G.x)*s*1.55, y: horizonY() + (G.alt - alt)*s*1.55, s:s, dz:dz };
+}
+
+function draw(){
+  ctx.save();
+  if(G.shake>0) ctx.translate((Math.random()*2-1)*G.shake,(Math.random()*2-1)*G.shake);
+  drawSky(); drawMountains(); drawGround(); drawDecor(); drawObjects();
+  if(G.mode==='landing') drawRunway();
+  drawParticles(); drawPlane();
+  ctx.restore();
+  if(G.flash>0){ ctx.fillStyle='rgba(255,60,40,'+(G.flash*0.55)+')'; ctx.fillRect(0,0,W,H); }
+  if(G.mode==='flying'||G.mode==='landing'||G.mode==='paused') drawHUD();
+  if(G.mode==='title') drawTitleBackdrop();
+}
+
+function drawSky(){
+  var g = ctx.createLinearGradient(0,0,0,horizonY()+60);
+  var dusk = G.mission===2 && G.mode!=='title';
+  g.addColorStop(0, dusk?'#2b3a67':'#3a86c8');
+  g.addColorStop(0.65, dusk?'#7a5a8c':'#8ec9ee');
+  g.addColorStop(1, dusk?'#e8906f':'#ffe3b3');
+  ctx.fillStyle=g; ctx.fillRect(-20,-20,W+40,horizonY()+80);
+  /* sun */
+  var sx=W*0.8, sy=H*0.16;
+  var sg=ctx.createRadialGradient(sx,sy,4,sx,sy,90);
+  sg.addColorStop(0,'rgba(255,240,190,0.95)'); sg.addColorStop(0.25,'rgba(255,210,110,0.75)');
+  sg.addColorStop(1,'rgba(255,210,110,0)');
+  ctx.fillStyle=sg; ctx.beginPath(); ctx.arc(sx,sy,90,0,6.29); ctx.fill();
+  ctx.fillStyle='#fff3c4'; ctx.beginPath(); ctx.arc(sx,sy,26,0,6.29); ctx.fill();
+  /* drifting ambient clouds */
+  ctx.fillStyle='rgba(255,255,255,0.75)';
+  for(var i=0;i<7;i++){
+    var cx=((i*331 - G.dist*0.35 - G.x*2) % (W+340) + W+340) % (W+340) - 170;
+    var cy=40+ (i*53)%(H*0.26);
+    cloudPuff(cx,cy,26+(i%3)*13);
+  }
+}
+function cloudPuff(x,y,r){
+  ctx.beginPath();
+  ctx.arc(x,y,r,0,6.29); ctx.arc(x+r*0.9,y+r*0.18,r*0.72,0,6.29);
+  ctx.arc(x-r*0.9,y+r*0.22,r*0.66,0,6.29); ctx.arc(x+r*0.25,y-r*0.4,r*0.7,0,6.29);
+  ctx.fill();
+}
+
+function drawMountains(){
+  var hy=horizonY();
+  var layers=[{c:'rgba(90,120,160,0.55)',amp:86,off:0.06,base:6},
+              {c:'rgba(62,102,96,0.8)',amp:58,off:0.14,base:2}];
+  for(var L=0;L<layers.length;L++){
+    var lay=layers[L]; ctx.fillStyle=lay.c; ctx.beginPath(); ctx.moveTo(-20,hy+lay.base);
+    for(var x=-20;x<=W+40;x+=26){
+      var n=Math.sin((x+G.dist*lay.off+G.x*lay.off*8)*0.008+L*7)*0.6
+           +Math.sin((x+G.dist*lay.off)*0.021+L*3)*0.4;
+      ctx.lineTo(x, hy+lay.base - Math.abs(n)*lay.amp - 8);
+    }
+    ctx.lineTo(W+20,hy+lay.base); ctx.closePath(); ctx.fill();
+  }
+}
+
+function drawGround(){
+  var hy=horizonY();
+  var g=ctx.createLinearGradient(0,hy,0,H);
+  g.addColorStop(0,'#7fae56'); g.addColorStop(0.5,'#5d9440'); g.addColorStop(1,'#3f7030');
+  ctx.fillStyle=g; ctx.fillRect(-20,hy,W+40,H-hy+20);
+
+  /* perspective field strips rushing toward viewer */
+  var seg=180, base=Math.floor(G.dist/seg)*seg;
+  for(var i=14;i>=0;i--){
+    var z0=base+i*seg, z1=z0+seg;
+    var p0=project(0,0,z0), p1=project(0,0,z1);
+    if(!p0||!p1) continue;
+    var idx=Math.floor(z0/seg);
+    /* alternating field bands left/right of river */
+    var cols=['#6aa84f','#8fbf5a','#c9b458','#5d9440','#a8c256'];
+    ctx.fillStyle=cols[Math.abs(idx)%cols.length];
+    ctx.globalAlpha=0.5;
+    quad(p0,p1,-420,-70); quad(p0,p1,70,420);
+    ctx.globalAlpha=1;
+    /* the winding river down the middle */
+    var r0=Math.sin(z0*0.0011)*46, r1=Math.sin(z1*0.0011)*46;
+    ctx.fillStyle= i%2? '#4d9fc4':'#57aacd';
+    quadR(p0,p1,r0-34,r0+34,r1-34,r1+34);
+    /* river sparkle */
+    ctx.fillStyle='rgba(255,255,255,0.35)';
+    quadR(p0,p1,r0-4,r0+10,r1-4,r1+10);
+  }
+  /* centre guide dots (subtle) */
+  ctx.fillStyle='rgba(255,255,255,0.25)';
+  for(var d=200;d<2400;d+=200){
+    var p=project(0,0,G.dist+d); if(!p) continue;
+    ctx.beginPath(); ctx.arc(p.x,p.y,Math.max(1.2,p.s*2.2),0,6.29); ctx.fill();
+  }
+}
+function quad(p0,p1,xa,xb){ quadR(p0,p1,xa,xb,xa,xb); }
+function quadR(p0,p1,a0,b0,a1,b1){
+  ctx.beginPath();
+  ctx.moveTo(W/2+(a0-G.x)*p0.s*1.55, p0.y);
+  ctx.lineTo(W/2+(b0-G.x)*p0.s*1.55, p0.y);
+  ctx.lineTo(W/2+(b1-G.x)*p1.s*1.55, p1.y);
+  ctx.lineTo(W/2+(a1-G.x)*p1.s*1.55, p1.y);
+  ctx.closePath(); ctx.fill();
+}
+
+function drawDecor(){
+  var list=G.decor.slice().sort(function(a,b){return b.z-a.z;});
+  for(var i=0;i<list.length;i++){
+    var d=list[i], p=project(d.x,0,d.z);
+    if(!p||p.dz>2600) continue;
+    var s=p.s*d.s;
+    if(d.kind==='tree'){
+      ctx.fillStyle='#5b4028'; ctx.fillRect(p.x-2*s,p.y-16*s,4*s,16*s);
+      ctx.fillStyle='#2e6b34'; ctx.beginPath(); ctx.arc(p.x,p.y-26*s,15*s,0,6.29); ctx.fill();
+      ctx.fillStyle='#3c8a44'; ctx.beginPath(); ctx.arc(p.x-8*s,p.y-18*s,10*s,0,6.29); ctx.fill();
+    } else if(d.kind==='house'){
+      ctx.fillStyle='#e8dcc4'; ctx.fillRect(p.x-16*s,p.y-18*s,32*s,18*s);
+      ctx.fillStyle='#8c4a32'; ctx.beginPath();
+      ctx.moveTo(p.x-20*s,p.y-18*s); ctx.lineTo(p.x,p.y-32*s); ctx.lineTo(p.x+20*s,p.y-18*s);
+      ctx.closePath(); ctx.fill();
+    } else if(d.kind==='pavilion'){
+      /* multi-eaved pavilion silhouette, Jiangxi style */
+      ctx.fillStyle='rgba(43,52,74,0.92)';
+      ctx.fillRect(p.x-7*s,p.y-52*s,14*s,52*s);
+      var tiers=[[30,-52],[24,-72],[17,-90]];
+      for(var t=0;t<tiers.length;t++){
+        var w=tiers[t][0]*s, y=p.y+tiers[t][1]*s;
+        ctx.beginPath();
+        ctx.moveTo(p.x-w,y); ctx.quadraticCurveTo(p.x-w*0.4,y-9*s,p.x,y-12*s);
+        ctx.quadraticCurveTo(p.x+w*0.4,y-9*s,p.x+w,y);
+        ctx.quadraticCurveTo(p.x,y-3*s,p.x-w,y); ctx.fill();
+        ctx.fillRect(p.x-w*0.45,y-2*s,w*0.9,12*s);
+      }
+      ctx.fillRect(p.x-1.5*s,p.y-108*s,3*s,10*s);
+      ctx.fillStyle='#ffd166'; ctx.beginPath(); ctx.arc(p.x,p.y-110*s,3*s,0,6.29); ctx.fill();
+    } else { /* pagoda */
+      ctx.fillStyle='rgba(70,52,66,0.92)';
+      for(var f=0;f<4;f++){
+        var ww=(26-f*4.5)*s, yy=p.y-f*22*s;
+        ctx.fillRect(p.x-ww*0.5,yy-18*s,ww,18*s);
+        ctx.beginPath();
+        ctx.moveTo(p.x-ww*0.78,yy-18*s); ctx.lineTo(p.x,yy-27*s); ctx.lineTo(p.x+ww*0.78,yy-18*s);
+        ctx.closePath(); ctx.fill();
+      }
+    }
+  }
+}
+
+function drawObjects(){
+  var list=G.objects.filter(function(o){return !o.done;}).sort(function(a,b){return b.z-a.z;});
+  for(var i=0;i<list.length;i++){
+    var o=list[i], p=project(o.x,o.alt,o.z);
+    if(!p||p.dz>2600) continue;
+    var s=p.s;
+    if(o.type==='ring'){
+      var r=Math.max(5,19*s*1.55);
+      ctx.lineWidth=Math.max(2,4.4*s*1.55);
+      ctx.strokeStyle='rgba(255,170,0,0.35)';
+      ctx.beginPath(); ctx.arc(p.x,p.y,r+ctx.lineWidth,0,6.29); ctx.stroke();
+      ctx.strokeStyle='#ffb703';
+      ctx.beginPath(); ctx.arc(p.x,p.y,r,0,6.29); ctx.stroke();
+      ctx.strokeStyle='#ffe9a8'; ctx.lineWidth=Math.max(1,1.6*s*1.55);
+      ctx.beginPath(); ctx.arc(p.x,p.y,r-ctx.lineWidth*2,0,6.29); ctx.stroke();
+      /* sparkles */
+      ctx.fillStyle='#fff3c4';
+      for(var k=0;k<4;k++){
+        var a=G.time*2.4+k*1.57;
+        ctx.beginPath(); ctx.arc(p.x+Math.cos(a)*r,p.y+Math.sin(a)*r,Math.max(1.4,2.4*s),0,6.29); ctx.fill();
+      }
+    } else if(o.type==='fish'){
+      var fs=Math.max(0.35,s*1.5), bob=Math.sin(G.time*3+o.phase)*4*fs;
+      ctx.save(); ctx.translate(p.x,p.y+bob); ctx.scale(fs,fs);
+      ctx.fillStyle='#ff8fab';
+      ctx.beginPath(); ctx.ellipse(0,0,17,9,0,0,6.29); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(-15,0); ctx.lineTo(-27,-10); ctx.lineTo(-27,10); ctx.closePath(); ctx.fill();
+      ctx.fillStyle='#ffd166'; ctx.beginPath(); ctx.ellipse(3,-2,9,5,-0.4,0,6.29); ctx.fill();
+      ctx.fillStyle='#222'; ctx.beginPath(); ctx.arc(10,-2,2.2,0,6.29); ctx.fill();
+      ctx.restore();
+      glow(p.x,p.y+bob,26*fs,'rgba(255,143,171,0.30)');
+    } else if(o.type==='bird'){
+      var bs=Math.max(0.3,s*1.5), flap=Math.sin(G.time*14+o.phase)*9*bs;
+      ctx.save(); ctx.translate(p.x,p.y); ctx.strokeStyle='#33415c';
+      ctx.lineWidth=Math.max(1.6,3.4*bs); ctx.lineCap='round';
+      ctx.beginPath();
+      ctx.moveTo(-16*bs,-flap); ctx.quadraticCurveTo(-6*bs,3*bs,0,0);
+      ctx.quadraticCurveTo(6*bs,3*bs,16*bs,-flap); ctx.stroke();
+      ctx.fillStyle='#33415c'; ctx.beginPath(); ctx.ellipse(0,1*bs,6*bs,3.6*bs,0,0,6.29); ctx.fill();
+      ctx.restore();
+    } else if(o.type==='cloud'){
+      var cs=Math.max(0.5,s*2.1);
+      ctx.fillStyle='rgba(52,58,82,0.92)';
+      cloudPuff(p.x,p.y,26*cs);
+      ctx.fillStyle='rgba(74,82,112,0.9)';
+      cloudPuff(p.x-8*cs,p.y-8*cs,17*cs);
+      /* lightning flicker */
+      if(Math.sin(G.time*7+o.phase)>0.72){
+        ctx.strokeStyle='#ffe45e'; ctx.lineWidth=Math.max(1.5,2.6*cs);
+        ctx.beginPath();
+        ctx.moveTo(p.x+4*cs,p.y+14*cs); ctx.lineTo(p.x-3*cs,p.y+30*cs);
+        ctx.lineTo(p.x+5*cs,p.y+30*cs); ctx.lineTo(p.x-4*cs,p.y+48*cs); ctx.stroke();
+      }
+    }
+  }
+}
+function glow(x,y,r,c){
+  var g=ctx.createRadialGradient(x,y,1,x,y,r);
+  g.addColorStop(0,c); g.addColorStop(1,'rgba(0,0,0,0)');
+  ctx.fillStyle=g; ctx.beginPath(); ctx.arc(x,y,r,0,6.29); ctx.fill();
+}
+
+function drawRunway(){
+  var zNear=LANDING_LEN-700, zFar=LANDING_LEN+500;
+  var a=project(-26,0,zNear), b=project(26,0,zNear),
+      c=project(26,0,zFar),  d=project(-26,0,zFar);
+  if(!a||!b||!c||!d) return;
+  ctx.fillStyle='#3c4148';
+  ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.lineTo(c.x,c.y); ctx.lineTo(d.x,d.y);
+  ctx.closePath(); ctx.fill();
+  /* threshold stripes */
+  ctx.fillStyle='#f4f6f8';
+  for(var i=-2;i<=2;i++){
+    var p1=project(i*9-2.4,0,zNear+30), p2=project(i*9+2.4,0,zNear+30),
+        p3=project(i*9+2.4,0,zNear+150), p4=project(i*9-2.4,0,zNear+150);
+    if(p1&&p2&&p3&&p4){ ctx.beginPath(); ctx.moveTo(p1.x,p1.y); ctx.lineTo(p2.x,p2.y);
+      ctx.lineTo(p3.x,p3.y); ctx.lineTo(p4.x,p4.y); ctx.closePath(); ctx.fill(); }
+  }
+  /* centreline dashes */
+  for(var z=zNear+220; z<zFar-80; z+=170){
+    var q1=project(-1.6,0,z), q2=project(1.6,0,z), q3=project(1.6,0,z+90), q4=project(-1.6,0,z+90);
+    if(q1&&q2&&q3&&q4){ ctx.beginPath(); ctx.moveTo(q1.x,q1.y); ctx.lineTo(q2.x,q2.y);
+      ctx.lineTo(q3.x,q3.y); ctx.lineTo(q4.x,q4.y); ctx.closePath(); ctx.fill(); }
+  }
+  /* edge lights */
+  for(var lz=zNear; lz<=zFar; lz+=150){
+    [-29,29].forEach(function(lx){
+      var p=project(lx,0,lz); if(!p) return;
+      glow(p.x,p.y,Math.max(5,15*p.s),'rgba(255,220,120,0.55)');
+      ctx.fillStyle='#ffe9a8'; ctx.beginPath(); ctx.arc(p.x,p.y,Math.max(1.6,3*p.s),0,6.29); ctx.fill();
+    });
+  }
+  /* alignment guide */
+  var remain=LANDING_LEN-G.dist;
+  ctx.font='bold '+Math.max(14,Math.min(22,W*0.02))+'px Verdana';
+  ctx.textAlign='center'; ctx.fillStyle='#fff';
+  ctx.shadowColor='#000'; ctx.shadowBlur=6;
+  ctx.fillText('Runway ' + Math.max(0,Math.round(remain)) + ' m', W/2, H*0.13);
+  ctx.shadowBlur=0;
+}
+
+function drawParticles(){
+  for(var i=0;i<G.particles.length;i++){
+    var p=G.particles[i], pr=project(p.x,p.alt,p.z);
+    if(!pr) continue;
+    ctx.globalAlpha=clamp(p.life,0,1); ctx.fillStyle=p.c;
+    ctx.beginPath(); ctx.arc(pr.x,pr.y,Math.max(1.6,3.4*pr.s),0,6.29); ctx.fill();
+  }
+  ctx.globalAlpha=1;
+}
+
+/* the plane, seen from behind-above: Lanlan pilot, Nao Nao co-pilot */
+function drawPlane(){
+  var cx=W/2 + G.roll*W*0.06, cy=H*0.66 - G.pitch*H*0.05;
+  var s=Math.min(W,H)/620; if(s<0.55)s=0.55; if(s>1.25)s=1.25;
+  ctx.save(); ctx.translate(cx,cy); ctx.rotate(G.roll*0.42); ctx.scale(s,s);
+  /* shadow blob on ground feel */
+  /* wings */
+  ctx.fillStyle='#e63946';
+  ctx.beginPath(); /* left wing */
+  ctx.moveTo(-14,6); ctx.lineTo(-168,34); ctx.lineTo(-176,48); ctx.lineTo(-20,30); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); /* right wing */
+  ctx.moveTo(14,6); ctx.lineTo(168,34); ctx.lineTo(176,48); ctx.lineTo(20,30); ctx.closePath(); ctx.fill();
+  ctx.fillStyle='#ffd166';
+  ctx.fillRect(-176,42,26,7); ctx.fillRect(150,42,26,7);
+  /* tail */
+  ctx.fillStyle='#c1121f';
+  ctx.beginPath(); ctx.moveTo(-8,52); ctx.lineTo(-58,78); ctx.lineTo(-54,88); ctx.lineTo(-6,70); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(8,52); ctx.lineTo(58,78); ctx.lineTo(54,88); ctx.lineTo(6,70); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(0,38); ctx.lineTo(0,86); ctx.lineTo(13,86); ctx.lineTo(7,44); ctx.closePath(); ctx.fill();
+  /* fuselage */
+  var fg=ctx.createLinearGradient(-30,0,30,0);
+  fg.addColorStop(0,'#b8c6db'); fg.addColorStop(0.5,'#fdfdfd'); fg.addColorStop(1,'#93a7c4');
+  ctx.fillStyle=fg;
+  ctx.beginPath(); ctx.ellipse(0,22,31,64,0,0,6.29); ctx.fill();
+  ctx.fillStyle='#4361ee'; ctx.beginPath(); ctx.ellipse(0,58,24,26,0,0,Math.PI); ctx.fill();
+  /* cockpit glass */
+  ctx.fillStyle='rgba(140,220,255,0.55)';
+  ctx.beginPath(); ctx.ellipse(0,-6,27,34,0,0,6.29); ctx.fill();
+  /* Lanlan (pilot, centre-left): golden-brown tabby, round face, M marking, pink nose */
+  catHead(-11,-14,17,'#c98a3d','#8a5a1e','#f2d5a0',true);
+  /* Nao Nao (co-pilot, right): orange-white bicolor */
+  catHead(14,-6,13,'#f4a259','#ffffff','#ffffff',false);
+  /* scarf flutter */
+  ctx.strokeStyle='#e63946'; ctx.lineWidth=5; ctx.lineCap='round';
+  ctx.beginPath(); ctx.moveTo(-20,-2);
+  ctx.quadraticCurveTo(-44,8+Math.sin(G.time*9)*5,-58,20+Math.sin(G.time*9+1)*7); ctx.stroke();
+  /* propeller blur at nose (top of frame = forward) */
+  ctx.strokeStyle='rgba(240,248,255,0.5)'; ctx.lineWidth=5;
+  ctx.beginPath(); ctx.ellipse(0,-52,64,10,0,0,6.29); ctx.stroke();
+  ctx.fillStyle='#ffd166'; ctx.beginPath(); ctx.arc(0,-52,7,0,6.29); ctx.fill();
+  ctx.restore();
+}
+function catHead(x,y,r,fur,mark,muzzle,tabby){
+  ctx.save(); ctx.translate(x,y);
+  /* ears */
+  ctx.fillStyle=fur;
+  ctx.beginPath(); ctx.moveTo(-r*0.85,-r*0.45); ctx.lineTo(-r*0.95,-r*1.25); ctx.lineTo(-r*0.25,-r*0.85); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(r*0.85,-r*0.45); ctx.lineTo(r*0.95,-r*1.25); ctx.lineTo(r*0.25,-r*0.85); ctx.closePath(); ctx.fill();
+  ctx.fillStyle='#ffb6c1';
+  ctx.beginPath(); ctx.moveTo(-r*0.72,-r*0.62); ctx.lineTo(-r*0.8,-r*1.05); ctx.lineTo(-r*0.4,-r*0.8); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(r*0.72,-r*0.62); ctx.lineTo(r*0.8,-r*1.05); ctx.lineTo(r*0.4,-r*0.8); ctx.closePath(); ctx.fill();
+  /* round face */
+  ctx.fillStyle=fur; ctx.beginPath(); ctx.arc(0,0,r,0,6.29); ctx.fill();
+  if(!tabby){ /* orange-white: white blaze + muzzle */
+    ctx.fillStyle='#ffffff';
+    ctx.beginPath(); ctx.ellipse(0,r*0.42,r*0.62,r*0.55,0,0,6.29); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(0,-r*0.55,r*0.3,r*0.5,0,0,6.29); ctx.fill();
+  } else {
+    /* dark M forehead marking + tabby stripes */
+    ctx.strokeStyle=mark; ctx.lineWidth=r*0.13; ctx.lineCap='round';
+    ctx.beginPath();
+    ctx.moveTo(-r*0.42,-r*0.78); ctx.lineTo(-r*0.42,-r*0.38); ctx.lineTo(-r*0.14,-r*0.62);
+    ctx.lineTo(0,-r*0.36); ctx.lineTo(r*0.14,-r*0.62); ctx.lineTo(r*0.42,-r*0.38); ctx.lineTo(r*0.42,-r*0.78);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-r*0.95,-r*0.1); ctx.lineTo(-r*0.68,-r*0.02);
+    ctx.moveTo(r*0.95,-r*0.1); ctx.lineTo(r*0.68,-r*0.02); ctx.stroke();
+    ctx.fillStyle=muzzle;
+    ctx.beginPath(); ctx.ellipse(0,r*0.5,r*0.5,r*0.4,0,0,6.29); ctx.fill();
+  }
+  /* big round eyes (yellow-green for Lanlan) */
+  var eyeC = tabby ? '#7a9a2e' : '#3a6ea5';
+  [-0.38,0.38].forEach(function(ex){
+    ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(ex*r,-r*0.08,r*0.24,0,6.29); ctx.fill();
+    ctx.fillStyle=eyeC; ctx.beginPath(); ctx.arc(ex*r,-r*0.08,r*0.17,0,6.29); ctx.fill();
+    ctx.fillStyle='#1a1a1a'; ctx.beginPath(); ctx.arc(ex*r,-r*0.08,r*0.09,0,6.29); ctx.fill();
+    ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(ex*r-r*0.05,-r*0.15,r*0.045,0,6.29); ctx.fill();
+  });
+  /* pink nose + mouth + long white whiskers */
+  ctx.fillStyle='#ff8fab';
+  ctx.beginPath(); ctx.moveTo(-r*0.13,r*0.3); ctx.lineTo(r*0.13,r*0.3); ctx.lineTo(0,r*0.46); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle='rgba(60,40,20,0.7)'; ctx.lineWidth=r*0.06;
+  ctx.beginPath(); ctx.moveTo(0,r*0.46); ctx.quadraticCurveTo(-r*0.14,r*0.62,-r*0.26,r*0.52);
+  ctx.moveTo(0,r*0.46); ctx.quadraticCurveTo(r*0.14,r*0.62,r*0.26,r*0.52); ctx.stroke();
+  ctx.strokeStyle='rgba(255,255,255,0.9)'; ctx.lineWidth=r*0.05;
+  for(var i=-1;i<=1;i++){
+    ctx.beginPath(); ctx.moveTo(-r*0.45,r*0.34+i*r*0.1); ctx.lineTo(-r*1.45,r*0.22+i*r*0.24); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(r*0.45,r*0.34+i*r*0.1); ctx.lineTo(r*1.45,r*0.22+i*r*0.24); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawTitleBackdrop(){
+  /* gentle idle scene behind title card */
+  G.dist += 0.6; G.time += 0.016;
+}
+
+/* ---------- HUD: lit instruments ---------- */
+function drawHUD(){
+  var m=MISSIONS[Math.min(G.mission,2)];
+  var total = G.mode==='landing' ? LANDING_LEN : m.len;
+  /* top-left mission panel */
+  panel(12,12,252,86);
+  ctx.textAlign='left'; ctx.fillStyle='#ffd166';
+  ctx.font='bold 15px Verdana';
+  ctx.fillText(G.mode==='landing' ? '🛬 Final Landing' : m.name, 24, 36);
+  ctx.fillStyle='#d9ecff'; ctx.font='13px Verdana';
+  ctx.fillText('Score ' + fmt(G.score) + '   ⭕ ' + G.ringsHit + '/' + G.ringsTotal + '   🐟 ' + G.fishGot, 24, 58);
+  /* progress bar */
+  bar(24,68,228,12, clamp(G.dist/total,0,1), '#4cc9f0');
+  ctx.fillStyle='#fff'; ctx.font='10px Verdana';
+  ctx.fillText(Math.round(clamp(G.dist/total,0,1)*100)+'%', 24, 92);
+
+  /* wind indicator top-centre */
+  panel(W/2-86,12,172,52);
+  ctx.textAlign='center'; ctx.fillStyle='#ffd166'; ctx.font='bold 12px Verdana';
+  ctx.fillText('💨 WIND', W/2, 32);
+  var wdir = G.windNow>=0 ? '→' : '←';
+  ctx.fillStyle='#fff'; ctx.font='bold 17px Verdana';
+  ctx.fillText(wdir+' '+Math.abs(G.windNow).toFixed(0)+' m/s', W/2, 55);
+
+  /* dashboard bottom */
+  var dh=Math.min(118,H*0.2), dy=H-dh;
+  var dg=ctx.createLinearGradient(0,dy,0,H);
+  dg.addColorStop(0,'rgba(24,36,58,0.92)'); dg.addColorStop(1,'rgba(8,16,32,0.96)');
+  ctx.fillStyle=dg; ctx.fillRect(0,dy,W,dh);
+  ctx.fillStyle='#ffc857'; ctx.fillRect(0,dy,W,2.5);
+
+  var cy=dy+dh/2+4, r=Math.min(44,dh*0.38);
+  var slots=[0.10,0.26,0.42,0.58,0.74,0.90];
+  gauge(W*slots[0],cy,r, G.speed, 0, 300, 'SPEED', Math.round(G.speed)+' km/h',
+        G.speed<115?'#ff5964':'#7bf1a8');
+  gauge(W*slots[1],cy,r, G.alt, 0, 200, 'ALTITUDE', Math.round(G.alt)+' m',
+        G.alt<22?'#ff5964':'#7bf1a8');
+  /* heading compass */
+  gauge(W*slots[2],cy,r, G.heading, 0, 360, 'HEADING', Math.round(G.heading)+'°'+compassPt(G.heading), '#4cc9f0');
+  /* vertical speed */
+  gauge(W*slots[3],cy,r, G.vspeed, -40, 40, 'CLIMB', (G.vspeed>=0?'+':'')+G.vspeed.toFixed(0)+' m/s',
+        G.vspeed<-18?'#ff5964':'#ffd166');
+  /* fuel */
+  gauge(W*slots[4],cy,r, G.fuel, 0, 100, 'FUEL', Math.round(G.fuel)+'%',
+        G.fuel<22?'#ff5964':'#ffb703');
+  /* throttle + hull stacked bars */
+  var bx=W*slots[5]-52;
+  ctx.textAlign='left'; ctx.fillStyle='#ffd166'; ctx.font='bold 11px Verdana';
+  ctx.fillText('THROTTLE', bx, cy-r+8);
+  bar(bx,cy-r+14,104,13,G.throttle,'#fb8500');
+  ctx.fillStyle='#ffd166'; ctx.fillText('HULL', bx, cy+14);
+  bar(bx,cy+20,104,13,clamp(G.hull/100,0,1), G.hull<35?'#ff5964':'#7bf1a8');
+  if(G.fuel<22 && Math.sin(G.time*6)>0){
+    ctx.fillStyle='#ff5964'; ctx.font='bold 13px Verdana'; ctx.textAlign='center';
+    ctx.fillText('⚠ LOW FUEL', W*slots[4], dy+16);
+  }
+  if(G.speed<115 && G.mode!=='landing'){
+    ctx.fillStyle='#ff5964'; ctx.font='bold 13px Verdana'; ctx.textAlign='center';
+    ctx.fillText('⚠ STALL — add throttle / descend', W/2, dy+16);
+  }
+}
+function compassPt(h){
+  var pts=[' N',' NE',' E',' SE',' S',' SW',' W',' NW'];
+  return pts[Math.round(h/45)%8];
+}
+function panel(x,y,w,h){
+  ctx.fillStyle='rgba(8,22,44,0.78)';
+  ctx.strokeStyle='rgba(255,200,87,0.65)'; ctx.lineWidth=1.4;
+  roundRect(x,y,w,h,10); ctx.fill(); ctx.stroke();
+}
+function roundRect(x,y,w,h,r){
+  ctx.beginPath();
+  ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath();
+}
+function bar(x,y,w,h,frac,color){
+  ctx.fillStyle='rgba(255,255,255,0.16)'; roundRect(x,y,w,h,h/2); ctx.fill();
+  ctx.fillStyle=color;
+  if(frac>0.01){ roundRect(x,y,Math.max(h,w*clamp(frac,0,1)),h,h/2); ctx.fill(); }
+}
+function gauge(x,y,r,val,min,max,label,text,color){
+  ctx.fillStyle='#0d1b31'; ctx.strokeStyle='#5b84b8'; ctx.lineWidth=2;
+  ctx.beginPath(); ctx.arc(x,y,r,0,6.29); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle='rgba(255,200,87,0.8)'; ctx.lineWidth=1.2;
+  ctx.beginPath(); ctx.arc(x,y,r-3,0,6.29); ctx.stroke();
+  /* ticks */
+  ctx.strokeStyle='#9fc3e8'; ctx.lineWidth=1.6;
+  for(var i=0;i<=8;i++){
+    var a=Math.PI*0.75 + i/8*Math.PI*1.5;
+    ctx.beginPath();
+    ctx.moveTo(x+Math.cos(a)*(r-8),y+Math.sin(a)*(r-8));
+    ctx.lineTo(x+Math.cos(a)*(r-13),y+Math.sin(a)*(r-13));
+    ctx.stroke();
+  }
+  /* needle, lit */
+  var frac=clamp((val-min)/(max-min),0,1);
+  var na=Math.PI*0.75 + frac*Math.PI*1.5;
+  ctx.strokeStyle=color; ctx.lineWidth=3.4; ctx.lineCap='round';
+  ctx.shadowColor=color; ctx.shadowBlur=8;
+  ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(x+Math.cos(na)*(r-11),y+Math.sin(na)*(r-11)); ctx.stroke();
+  ctx.shadowBlur=0;
+  ctx.fillStyle='#ffd166'; ctx.beginPath(); ctx.arc(x,y,4,0,6.29); ctx.fill();
+  ctx.textAlign='center';
+  ctx.fillStyle='#9fc3e8'; ctx.font='bold 9.5px Verdana';
+  ctx.fillText(label,x,y+r*0.52);
+  ctx.fillStyle='#fff'; ctx.font='bold 12.5px Verdana';
+  ctx.fillText(text,x,y+r+15);
+}
+
+/* ---------- main loop ---------- */
+var lastTs = 0;
+function frame(ts){
+  requestAnimationFrame(frame);
+  var dt = Math.min(0.05, (ts-lastTs)/1000 || 0.016);
+  lastTs = ts;
+  if(G.mode==='flying' || G.mode==='landing') step(dt);
+  else if(G.mode==='title'){ /* idle drift for backdrop */ G.dist += dt*38; G.alt=80; G.x=Math.sin(ts*0.0003)*14; }
+  else AudioSys.engine(0,false);
+  draw();
+}
+showOverlay('title');
+requestAnimationFrame(frame);
+
+/* exposed for automated play-testing */
+window.__game = {
+  get state(){ return G; },
+  start: startGame,
+  step: step,
+  startSortie: startSortie,
+  startLanding: startLanding,
+  missions: MISSIONS,
+  landingLen: LANDING_LEN
+};
+</script>
+</body>
+</html>
